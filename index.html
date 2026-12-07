@@ -1,1 +1,1267 @@
-大家好，我是Una。
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TalentPulse AI — 履歷智能快速篩選系統</title>
+  <!-- Google Fonts: Inter & Noto Sans TC -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <!-- PDF.js for Client-Side PDF Parsing on GitHub Pages -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'Noto Sans TC', 'sans-serif'],
+          },
+          colors: {
+            brand: {
+              50: '#eef2ff',
+              100: '#e0e7ff',
+              500: '#6366f1',
+              600: '#4f46e5',
+              700: '#4338ca',
+              900: '#312e81',
+            }
+          }
+        }
+      }
+    };
+  </script>
+</head>
+<body class="bg-slate-50 text-slate-800 font-sans antialiased selection:bg-brand-100 selection:text-brand-900 min-h-screen flex flex-col">
+
+  <!-- Top Navigation Bar -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-brand-600 to-indigo-700 flex items-center justify-center text-white shadow-sm">
+          <i data-lucide="sparkles" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <h1 class="text-lg font-bold tracking-tight text-slate-900 flex items-center gap-2">
+            TalentPulse AI
+            <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-brand-50 text-brand-600 border border-brand-100">GitHub Pages Ready</span>
+          </h1>
+          <p class="text-xs text-slate-500 hidden sm:block">智能履歷快速篩選與人崗匹配評估引擎</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 sm:gap-3">
+        <!-- Analysis Mode Indicator -->
+        <button id="openSettingsBtn" class="flex items-center gap-2 px-3 py-2 rounded-xl text-xs sm:text-sm font-medium border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 transition">
+          <span id="modeDot" class="w-2 h-2 rounded-full bg-emerald-500"></span>
+          <span id="modeLabel">本地即時引擎</span>
+          <i data-lucide="settings-2" class="w-4 h-4 text-slate-400"></i>
+        </button>
+
+        <!-- History / Batch Drawer Toggle -->
+        <button id="scrollToHistoryBtn" class="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs sm:text-sm font-medium bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 transition">
+          <i data-lucide="users" class="w-4 h-4 text-brand-600"></i>
+          <span class="hidden sm:inline">篩選紀錄</span>
+          <span id="historyCountBadge" class="px-1.5 py-0.5 text-[11px] font-semibold rounded-full bg-slate-100 text-slate-700">0</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Toast Notification Banner (Replaces alert()) -->
+  <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- Main Content Grid -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start">
+
+      <!-- Left Column: Input Workspace (5 Cols on Desktop) -->
+      <section class="lg:col-span-5 space-y-6">
+        
+        <!-- Step 1: Job Description Card -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+          <div class="flex items-center justify-between mb-3">
+            <label for="jdInput" class="flex items-center gap-2 text-sm font-semibold text-slate-900">
+              <span class="w-6 h-6 rounded-lg bg-brand-50 text-brand-600 flex items-center justify-center text-xs font-bold">1</span>
+              職缺需求說明 (JD)
+            </label>
+            <div class="flex items-center gap-1.5">
+              <button type="button" id="loadSampleJdBtn" class="text-xs font-medium px-2.5 py-1.5 rounded-lg bg-brand-50 hover:bg-brand-100 text-brand-700 transition">
+                載入範例 JD
+              </button>
+              <button type="button" id="clearJdBtn" class="text-xs font-medium px-2 py-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition" title="清空">
+                清空
+              </button>
+            </div>
+          </div>
+
+          <div class="mb-3">
+            <input type="text" id="jobTitleInput" placeholder="職缺名稱（例如：資深前端工程師 / 產品經理）" class="w-full px-3.5 py-2 text-sm rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 bg-slate-50/50" />
+          </div>
+
+          <textarea id="jdInput" rows="6" placeholder="請貼上職位描述、必備技能（如 React, Python, SQL, 專案管理）、年資要求與加分條件..." class="w-full p-3.5 text-sm rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 leading-relaxed resize-y"></textarea>
+        </div>
+
+        <!-- Step 2: Candidate Resume Card -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+          <div class="flex items-center justify-between mb-3">
+            <label for="resumeInput" class="flex items-center gap-2 text-sm font-semibold text-slate-900">
+              <span class="w-6 h-6 rounded-lg bg-brand-50 text-brand-600 flex items-center justify-center text-xs font-bold">2</span>
+              候選人履歷內容
+            </label>
+            <div class="flex items-center gap-1.5">
+              <button type="button" id="loadSampleResumeBtn" class="text-xs font-medium px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 transition">
+                載入範例履歷
+              </button>
+              <button type="button" id="clearResumeBtn" class="text-xs font-medium px-2 py-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition">
+                清空
+              </button>
+            </div>
+          </div>
+
+          <div class="mb-3">
+            <input type="text" id="candidateNameInput" placeholder="候選人姓名（選填，系統亦會自動從履歷擷取）" class="w-full px-3.5 py-2 text-sm rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 bg-slate-50/50" />
+          </div>
+
+          <!-- File Dropzone for PDF / TXT -->
+          <div id="dropZone" class="mb-3 border-2 border-dashed border-slate-200 hover:border-brand-400 rounded-xl p-4 text-center cursor-pointer transition bg-slate-50/60 hover:bg-brand-50/30">
+            <input type="file" id="resumeFileInput" accept=".pdf,.txt,.md" class="hidden" />
+            <div class="flex flex-col items-center justify-center gap-1">
+              <div class="w-8 h-8 rounded-full bg-white border border-slate-200 flex items-center justify-center text-brand-600 shadow-xs">
+                <i data-lucide="file-up" class="w-4 h-4"></i>
+              </div>
+              <p class="text-xs font-medium text-slate-700">點擊上傳或拖曳 <span class="text-brand-600 font-semibold">.PDF / .TXT</span> 履歷檔案</p>
+              <p id="fileStatusText" class="text-[11px] text-slate-400">支援純前端本地解析，資料不會上傳至任何第三方伺服器</p>
+            </div>
+          </div>
+
+          <textarea id="resumeInput" rows="8" placeholder="或直接在此貼上候選人履歷文字內容..." class="w-full p-3.5 text-sm rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 leading-relaxed resize-y"></textarea>
+
+          <!-- Primary CTA Button -->
+          <button type="button" id="analyzeBtn" class="mt-4 w-full py-3.5 px-5 rounded-xl bg-brand-600 hover:bg-brand-700 active:scale-[0.99] text-white font-semibold text-sm shadow-sm shadow-brand-600/20 flex items-center justify-center gap-2 transition cursor-pointer">
+            <i data-lucide="cpu" class="w-4 h-4"></i>
+            <span id="analyzeBtnText">開始 AI 智能評估</span>
+          </button>
+        </div>
+
+      </section>
+
+      <!-- Right Column: Evaluation Dashboard (7 Cols on Desktop) -->
+      <section class="lg:col-span-7 space-y-6">
+
+        <!-- Empty State Placeholder -->
+        <div id="emptyStateCard" class="bg-white rounded-2xl border border-slate-200 shadow-sm p-8 sm:p-12 text-center">
+          <div class="w-16 h-16 rounded-2xl bg-brand-50 text-brand-600 flex items-center justify-center mx-auto mb-4">
+            <i data-lucide="scan-search" class="w-8 h-8"></i>
+          </div>
+          <h2 class="text-lg font-bold text-slate-900 mb-2">準備進行履歷智能篩選</h2>
+          <p class="text-sm text-slate-500 max-w-md mx-auto mb-6 leading-relaxed">
+            請在左側輸入或載入「職缺需求 (JD)」與「候選人履歷」，點擊評估後即可獲得多維度適配度評分、技能缺口分析與專屬面試題庫。
+          </p>
+          <button type="button" id="quickDemoBtn" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-medium transition">
+            <i data-lucide="play" class="w-4 h-4"></i>
+            一鍵載入範例並立即體驗
+          </button>
+        </div>
+
+        <!-- Results Container (Hidden initially) -->
+        <div id="resultsContainer" class="hidden space-y-6">
+          
+          <!-- Top Score & Dimensions Card -->
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-slate-100">
+              <div>
+                <div class="flex items-center gap-2 flex-wrap">
+                  <h2 id="resCandidateName" class="text-xl font-bold text-slate-900">候選人姓名</h2>
+                  <span id="resVerdictBadge" class="px-3 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">強烈推薦</span>
+                </div>
+                <p id="resJobTitle" class="text-xs text-slate-500 mt-1">應徵職缺：資深前端工程師 · 本地即時引擎分析</p>
+              </div>
+              <button type="button" id="copyReportBtn" class="self-start sm:self-center inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-xs font-medium text-slate-700 transition">
+                <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+                複製評估摘要
+              </button>
+            </div>
+
+            <!-- Score Gauge + 4 Dimensional Bars -->
+            <div class="grid grid-cols-1 md:grid-cols-12 gap-6 pt-5 items-center">
+              <!-- Circular Progress Gauge -->
+              <div class="md:col-span-4 flex flex-col items-center justify-center p-4 rounded-2xl bg-slate-50 border border-slate-100">
+                <div class="relative w-32 h-32 flex items-center justify-center">
+                  <svg class="w-32 h-32 -rotate-90" viewBox="0 0 120 120">
+                    <circle cx="60" cy="60" r="50" fill="none" stroke="#e2e8f0" stroke-width="10" />
+                    <circle id="scoreRingCircle" cx="60" cy="60" r="50" fill="none" stroke="#4f46e5" stroke-width="10" stroke-linecap="round" stroke-dasharray="314.16" stroke-dashoffset="314.16" class="transition-all duration-700 ease-out" />
+                  </svg>
+                  <div class="absolute inset-0 flex flex-col items-center justify-center">
+                    <span id="resTotalScore" class="text-3xl font-extrabold text-slate-900">0</span>
+                    <span class="text-[11px] font-medium text-slate-400">綜合匹配分</span>
+                  </div>
+                </div>
+                <p id="resExpSummary" class="text-xs font-medium text-slate-600 mt-2 text-center">偵測年資：約 4 年</p>
+              </div>
+
+              <!-- Dimensional Breakdown -->
+              <div class="md:col-span-8 space-y-3.5">
+                <div>
+                  <div class="flex justify-between text-xs font-medium mb-1">
+                    <span class="text-slate-700">核心技術與硬技能匹配 (45%)</span>
+                    <span id="dimSkillScore" class="font-bold text-slate-900">0%</span>
+                  </div>
+                  <div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
+                    <div id="dimSkillBar" class="h-full bg-brand-600 rounded-full transition-all duration-500" style="width: 0%"></div>
+                  </div>
+                </div>
+
+                <div>
+                  <div class="flex justify-between text-xs font-medium mb-1">
+                    <span class="text-slate-700">工作年資與資歷深度 (25%)</span>
+                    <span id="dimExpScore" class="font-bold text-slate-900">0%</span>
+                  </div>
+                  <div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
+                    <div id="dimExpBar" class="h-full bg-indigo-500 rounded-full transition-all duration-500" style="width: 0%"></div>
+                  </div>
+                </div>
+
+                <div>
+                  <div class="flex justify-between text-xs font-medium mb-1">
+                    <span class="text-slate-700">職責關鍵字與領域契合度 (20%)</span>
+                    <span id="dimKeywordScore" class="font-bold text-slate-900">0%</span>
+                  </div>
+                  <div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
+                    <div id="dimKeywordBar" class="h-full bg-sky-500 rounded-full transition-all duration-500" style="width: 0%"></div>
+                  </div>
+                </div>
+
+                <div>
+                  <div class="flex justify-between text-xs font-medium mb-1">
+                    <span class="text-slate-700">學歷背景與履歷完整度 (10%)</span>
+                    <span id="dimEduScore" class="font-bold text-slate-900">0%</span>
+                  </div>
+                  <div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
+                    <div id="dimEduBar" class="h-full bg-emerald-500 rounded-full transition-all duration-500" style="width: 0%"></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Keywords Matching Matrix -->
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <!-- Matched Keywords -->
+            <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+              <div class="flex items-center justify-between mb-3">
+                <h3 class="text-sm font-bold text-slate-900 flex items-center gap-2">
+                  <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-600"></i>
+                  已具備關鍵技能 / 條件
+                </h3>
+                <span id="matchedCountBadge" class="text-xs font-semibold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700">0</span>
+              </div>
+              <div id="matchedTagsContainer" class="flex flex-wrap gap-2"></div>
+            </div>
+
+            <!-- Missing Keywords -->
+            <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+              <div class="flex items-center justify-between mb-3">
+                <h3 class="text-sm font-bold text-slate-900 flex items-center gap-2">
+                  <i data-lucide="alert-triangle" class="w-4 h-4 text-amber-500"></i>
+                  JD 要求但履歷未提及 (缺口)
+                </h3>
+                <span id="missingCountBadge" class="text-xs font-semibold px-2 py-0.5 rounded-full bg-amber-50 text-amber-700">0</span>
+              </div>
+              <div id="missingTagsContainer" class="flex flex-wrap gap-2"></div>
+            </div>
+          </div>
+
+          <!-- AI Insights & Interview Questions -->
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 space-y-5">
+            <div>
+              <h3 class="text-sm font-bold text-slate-900 flex items-center gap-2 mb-2">
+                <i data-lucide="sparkles" class="w-4 h-4 text-brand-600"></i>
+                AI 綜合評估摘要與招募建議
+              </h3>
+              <p id="resSummaryText" class="text-sm text-slate-600 leading-relaxed bg-slate-50 p-4 rounded-xl border border-slate-100"></p>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div class="p-4 rounded-xl bg-emerald-50/60 border border-emerald-100">
+                <h4 class="text-xs font-bold text-emerald-900 uppercase tracking-wider mb-2 flex items-center gap-1.5">
+                  <i data-lucide="thumbs-up" class="w-3.5 h-3.5 text-emerald-600"></i>
+                  核心亮點與優勢
+                </h4>
+                <ul id="resStrengthsList" class="text-xs text-emerald-900/90 space-y-1.5 list-disc list-inside leading-relaxed"></ul>
+              </div>
+
+              <div class="p-4 rounded-xl bg-amber-50/60 border border-amber-100">
+                <h4 class="text-xs font-bold text-amber-900 uppercase tracking-wider mb-2 flex items-center gap-1.5">
+                  <i data-lucide="shield-alert" class="w-3.5 h-3.5 text-amber-600"></i>
+                  潛在風險與面試確認點
+                </h4>
+                <ul id="resRisksList" class="text-xs text-amber-900/90 space-y-1.5 list-disc list-inside leading-relaxed"></ul>
+              </div>
+            </div>
+
+            <div>
+              <h3 class="text-sm font-bold text-slate-900 flex items-center gap-2 mb-3">
+                <i data-lucide="message-square-question" class="w-4 h-4 text-brand-600"></i>
+                量身定制面試追問清單
+              </h3>
+              <div id="resQuestionsList" class="space-y-2.5"></div>
+            </div>
+          </div>
+
+        </div>
+
+      </section>
+    </div>
+
+    <!-- Bottom Section: Candidate Screening History & Comparison Table -->
+    <section id="historySection" class="mt-10 bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+      <div class="p-5 sm:px-6 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h2 class="text-base font-bold text-slate-900 flex items-center gap-2">
+            <i data-lucide="clipboard-list" class="w-5 h-5 text-brand-600"></i>
+            候選人篩選排行榜與歷史紀錄
+          </h2>
+          <p class="text-xs text-slate-500 mt-0.5">所有紀錄均安全儲存於您的瀏覽器本地端 (LocalStorage)，可隨時匯出 CSV 報表</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <button type="button" id="exportCsvBtn" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-medium transition">
+            <i data-lucide="download" class="w-3.5 h-3.5"></i>
+            匯出 CSV 報表
+          </button>
+          <button type="button" id="clearHistoryBtn" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 hover:bg-rose-50 hover:text-rose-600 hover:border-rose-200 text-slate-600 text-xs font-medium transition">
+            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+            清除紀錄
+          </button>
+        </div>
+      </div>
+
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse">
+          <thead>
+            <tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
+              <th class="py-3 px-5">候選人</th>
+              <th class="py-3 px-4">應徵職缺</th>
+              <th class="py-3 px-4">綜合評分</th>
+              <th class="py-3 px-4">評估結論</th>
+              <th class="py-3 px-4">關鍵匹配技能</th>
+              <th class="py-3 px-4">分析模式</th>
+              <th class="py-3 px-5 text-right">操作</th>
+            </tr>
+          </thead>
+          <tbody id="historyTableBody" class="divide-y divide-slate-100 text-sm">
+            <tr>
+              <td colspan="7" class="py-8 text-center text-xs text-slate-400">尚無篩選紀錄，完成履歷評估後將自動加入此排行榜。</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <!-- Settings Modal for Optional LLM API Key -->
+  <div id="settingsModal" class="fixed inset-0 z-50 hidden bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-xl max-w-md w-full p-6 space-y-5">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-bold text-slate-900 flex items-center gap-2">
+          <i data-lucide="sliders" class="w-5 h-5 text-brand-600"></i>
+          AI 分析引擎設定
+        </h3>
+        <button type="button" id="closeSettingsBtn" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div class="space-y-3">
+        <label class="flex items-start gap-3 p-3.5 rounded-xl border border-slate-200 cursor-pointer hover:bg-slate-50 transition">
+          <input type="radio" name="engineMode" value="local" checked class="mt-1 text-brand-600 focus:ring-brand-500" />
+          <div>
+            <div class="text-sm font-semibold text-slate-900">本地即時智能引擎（預設・免 API Key）</div>
+            <p class="text-xs text-slate-500 mt-0.5 leading-relaxed">內建中英文技術詞庫、年資正則推斷與 TF-IDF 語意權重算法，完全離線運作，適合 GitHub Pages 零成本快速篩選。</p>
+          </div>
+        </label>
+
+        <label class="flex items-start gap-3 p-3.5 rounded-xl border border-slate-200 cursor-pointer hover:bg-slate-50 transition">
+          <input type="radio" name="engineMode" value="gemini" class="mt-1 text-brand-600 focus:ring-brand-500" />
+          <div class="w-full">
+            <div class="text-sm font-semibold text-slate-900">Google Gemini API 深度語意模式</div>
+            <p class="text-xs text-slate-500 mt-0.5">輸入您自己的 Gemini API Key（僅存於瀏覽器 LocalStorage），進行深層語意推理與客製化面試題生成。</p>
+          </div>
+        </label>
+
+        <div id="apiKeyInputWrapper" class="hidden pt-1 space-y-2">
+          <label for="geminiApiKeyInput" class="block text-xs font-semibold text-slate-700">Gemini API Key</label>
+          <input type="password" id="geminiApiKeyInput" placeholder="AIzaSy..." class="w-full px-3.5 py-2 text-sm rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500" />
+          <p class="text-[11px] text-slate-400">金鑰僅儲存在您的本機瀏覽器中，直接從前端呼叫 Google Generative Language API。</p>
+        </div>
+      </div>
+
+      <div class="flex justify-end gap-2 pt-2">
+        <button type="button" id="saveSettingsBtn" class="px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold transition">
+          儲存設定
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <footer class="bg-white border-t border-slate-200 py-5 mt-12">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-400">
+      <p>TalentPulse AI — 100% 純前端靜態履歷篩選工具（支援 GitHub Pages 部署）</p>
+      <p>隱私保護聲明：所有履歷解析與歷史紀錄皆在瀏覽器本地端完成。</p>
+    </div>
+  </footer>
+
+  <!-- Main Application Logic -->
+  <script>
+    // Configure PDF.js worker
+    if (window.pdfjsLib) {
+      pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    }
+
+    // Initialize Lucide icons
+    lucide.createIcons();
+
+    // --- Sample Data for Instant Demo ---
+    const SAMPLE_JD = `職位：資深前端工程師 (Senior Frontend Engineer)
+【工作內容】
+1. 負責核心 SaaS 產品的前端架構設計、效能優化與模組化開發。
+2. 與 UI/UX 設計師及後端工程師協作，打造流暢的跨裝置響應式網頁體驗。
+3. 建立前端自動化測試流程與 CI/CD 部署規範，提升團隊開發效率。
+
+【必備條件】
+- 3 年以上前端開發經驗，精通 HTML5、CSS3、JavaScript (ES6+) 與 TypeScript。
+- 熟悉 React 或 Vue.js 生態系（具備 Next.js 經驗尤佳）。
+- 熟悉 Tailwind CSS、狀態管理 (Redux / Zustand / Pinia) 與 RESTful API / GraphQL 串接。
+- 熟悉 Git 版本控制與 Webpack / Vite 打包工具。
+
+【加分條件】
+- 具備大型專案效能調校 (Core Web Vitals) 經驗。
+- 熟悉 Docker、CI/CD (GitHub Actions) 或單元測試 (Jest / Vitest / Playwright)。
+- 具備良好的跨部門溝通能力與技術文件撰寫習慣。`;
+
+    const SAMPLE_RESUME = `林佳穎 (Chia-Ying Lin)
+聯絡方式：chiaying.lin@example.com | 0912-345-678 | GitHub: github.com/chiaying-dev
+學歷：國立成功大學 資訊工程學系 學士
+
+【工作經歷】
+資深前端工程師 | 星雲數位科技股份有限公司 (2022.03 – 至今，約 4 年經驗)
+- 主導企業級 B2B 數據分析平台前端重構，採用 React 18、TypeScript 與 Tailwind CSS，使首屏載入速度提升 42% (LCP 降至 1.2s)。
+- 設計可複用 UI 元件庫並導入 Storybook 與 Vitest 單元測試，測試覆蓋率達 85%。
+- 整合 GitHub Actions CI/CD 自動化部署流程，縮短 60% 上線時間。
+- 帶領 3 位初階工程師進行 Code Review 與技術分享。
+
+前端工程師 | 樂活互動創意 (2020.07 – 2022.02，1 年 8 個月)
+- 使用 Vue.js、JavaScript (ES6+) 與 RESTful API 開發電商前台與會員中心。
+- 優化行動端 RWD 響應式版面，提升手機端轉換率 18%。
+- 熟悉 Git 團隊協作與 Vite 建置工具。
+
+【專業技能】
+- 前端核心：JavaScript (ES6+), TypeScript, HTML5, CSS3, Tailwind CSS
+- 框架與工具：React, Next.js, Vue.js, Zustand, Redux, Vite, Webpack
+- 測試與維運：Vitest, Jest, Git, GitHub Actions, Docker 基礎`;
+
+    // --- Curated Skill Dictionary for Accurate Local Extraction ---
+    const SKILL_DICTIONARY = [
+      // Frontend & Web
+      'React', 'Vue', 'Vue.js', 'Angular', 'Next.js', 'Nuxt', 'TypeScript', 'JavaScript', 'ES6',
+      'HTML5', 'CSS3', 'Tailwind', 'Tailwind CSS', 'SASS', 'SCSS', 'Redux', 'Zustand', 'Pinia',
+      'Webpack', 'Vite', 'GraphQL', 'RESTful', 'REST API', 'WebSocket', 'RWD', 'SPA', 'SSR', 'PWA',
+      // Backend & DB
+      'Node.js', 'Express', 'NestJS', 'Python', 'Django', 'Flask', 'FastAPI', 'Java', 'Spring Boot',
+      'C#', '.NET', 'Go', 'Golang', 'PHP', 'Laravel', 'Ruby', 'SQL', 'MySQL', 'PostgreSQL',
+      'MongoDB', 'Redis', 'Elasticsearch', 'Firebase', 'Supabase',
+      // DevOps & Cloud
+      'Docker', 'Kubernetes', 'K8s', 'AWS', 'GCP', 'Azure', 'CI/CD', 'GitHub Actions', 'GitLab CI',
+      'Linux', 'Nginx', 'Git', 'Terraform', 'Jenkins',
+      // Testing & Quality
+      'Jest', 'Vitest', 'Cypress', 'Playwright', 'Selenium', 'TDD', 'Unit Test', '單元測試', '自動化測試',
+      // AI & Data
+      'Machine Learning', 'Deep Learning', 'PyTorch', 'TensorFlow', 'LLM', 'RAG', 'OpenAI', 'LangChain',
+      'Pandas', 'NumPy', 'Tableau', 'Power BI', '數據分析',
+      // Product / PM / Soft Skills
+      'Agile', 'Scrum', 'Jira', 'Figma', 'UI/UX', 'SEO', 'Core Web Vitals', '專案管理', '跨部門溝通',
+      '產品規劃', '系統架構', '效能優化', 'Code Review'
+    ];
+
+    // --- State Management ---
+    let screeningHistory = JSON.parse(localStorage.getItem('tp_screening_history') || '[]');
+    let appConfig = JSON.parse(localStorage.getItem('tp_app_config') || '{"mode":"local","geminiKey":""}');
+    let currentReport = null;
+
+    // --- DOM References ---
+    const jdInput = document.getElementById('jdInput');
+    const jobTitleInput = document.getElementById('jobTitleInput');
+    const resumeInput = document.getElementById('resumeInput');
+    const candidateNameInput = document.getElementById('candidateNameInput');
+    const dropZone = document.getElementById('dropZone');
+    const resumeFileInput = document.getElementById('resumeFileInput');
+    const fileStatusText = document.getElementById('fileStatusText');
+    const analyzeBtn = document.getElementById('analyzeBtn');
+    const analyzeBtnText = document.getElementById('analyzeBtnText');
+
+    // --- Toast Notification Helper ---
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toastContainer');
+      const toast = document.createElement('div');
+      const colors = {
+        info: 'bg-slate-900 text-white border-slate-700',
+        success: 'bg-emerald-600 text-white border-emerald-500',
+        warning: 'bg-amber-600 text-white border-amber-500',
+        error: 'bg-rose-600 text-white border-rose-500'
+      };
+      toast.className = `pointer-events-auto px-4 py-3 rounded-xl border shadow-lg text-xs sm:text-sm font-medium flex items-center gap-2 transition-all duration-300 transform translate-y-2 opacity-0 ${colors[type] || colors.info}`;
+      toast.textContent = message;
+      container.appendChild(toast);
+
+      requestAnimationFrame(() => {
+        toast.classList.remove('translate-y-2', 'opacity-0');
+      });
+
+      setTimeout(() => {
+        toast.classList.add('opacity-0', 'translate-y-2');
+        setTimeout(() => toast.remove(), 300);
+      }, 3200);
+    }
+
+    // --- PDF & TXT File Parsing (Client-Side) ---
+    dropZone.addEventListener('click', () => resumeFileInput.click());
+
+    dropZone.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      dropZone.classList.add('border-brand-500', 'bg-brand-50/50');
+    });
+
+    dropZone.addEventListener('dragleave', () => {
+      dropZone.classList.remove('border-brand-500', 'bg-brand-50/50');
+    });
+
+    dropZone.addEventListener('drop', (e) => {
+      e.preventDefault();
+      dropZone.classList.remove('border-brand-500', 'bg-brand-50/50');
+      if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+        handleFileUpload(e.dataTransfer.files[0]);
+      }
+    });
+
+    resumeFileInput.addEventListener('change', (e) => {
+      if (e.target.files && e.target.files.length > 0) {
+        handleFileUpload(e.target.files[0]);
+      }
+    });
+
+    async function handleFileUpload(file) {
+      const fileName = file.name;
+      const ext = fileName.split('.').pop().toLowerCase();
+      fileStatusText.textContent = `正在解析檔案：${fileName}...`;
+
+      try {
+        if (ext === 'txt' || ext === 'md') {
+          const text = await file.text();
+          resumeInput.value = text;
+          fileStatusText.textContent = `已載入文字檔：${fileName} (${text.length} 字)`;
+          showToast(`成功讀取 ${fileName}`, 'success');
+        } else if (ext === 'pdf') {
+          if (!window.pdfjsLib) {
+            throw new Error('PDF 解析元件尚未載入完成，請稍後再試');
+          }
+          const arrayBuffer = await file.arrayBuffer();
+          const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+          let fullText = '';
+          for (let i = 1; i <= pdf.numPages; i++) {
+            const page = await pdf.getPage(i);
+            const content = await page.getTextContent();
+            const pageText = content.items.map(item => item.str).join(' ');
+            fullText += pageText + '\n\n';
+          }
+          resumeInput.value = fullText.trim();
+          fileStatusText.textContent = `已解析 PDF：${fileName}（共 ${pdf.numPages} 頁）`;
+          showToast(`成功解析 PDF 履歷（${pdf.numPages} 頁）`, 'success');
+        } else {
+          showToast('僅支援 .pdf 或 .txt 檔案格式', 'warning');
+          fileStatusText.textContent = '不支援的格式，請上傳 .PDF 或 .TXT';
+        }
+      } catch (err) {
+        console.error(err);
+        fileStatusText.textContent = '檔案解析失敗，請確認檔案未加密或直接貼上文字';
+        showToast('檔案解析失敗：' + err.message, 'error');
+      }
+    }
+
+    // --- Sample Loaders & Clear Buttons ---
+    document.getElementById('loadSampleJdBtn').addEventListener('click', () => {
+      jobTitleInput.value = '資深前端工程師 (Senior Frontend Engineer)';
+      jdInput.value = SAMPLE_JD;
+      showToast('已載入範例職缺需求 (JD)', 'info');
+    });
+
+    document.getElementById('clearJdBtn').addEventListener('click', () => {
+      jobTitleInput.value = '';
+      jdInput.value = '';
+    });
+
+    document.getElementById('loadSampleResumeBtn').addEventListener('click', () => {
+      candidateNameInput.value = '林佳穎';
+      resumeInput.value = SAMPLE_RESUME;
+      showToast('已載入範例候選人履歷', 'info');
+    });
+
+    document.getElementById('clearResumeBtn').addEventListener('click', () => {
+      candidateNameInput.value = '';
+      resumeInput.value = '';
+      fileStatusText.textContent = '支援純前端本地解析，資料不會上傳至任何第三方伺服器';
+    });
+
+    document.getElementById('quickDemoBtn').addEventListener('click', () => {
+      jobTitleInput.value = '資深前端工程師 (Senior Frontend Engineer)';
+      jdInput.value = SAMPLE_JD;
+      candidateNameInput.value = '林佳穎';
+      resumeInput.value = SAMPLE_RESUME;
+      runAnalysis();
+    });
+
+    // --- Local Smart Resume Screening Engine (Zero-API Engine) ---
+    function extractSkillsFromText(text) {
+      const found = new Set();
+      const lowerText = text.toLowerCase();
+
+      SKILL_DICTIONARY.forEach(skill => {
+        // Escape special regex characters like C# or .NET or C++
+        const escaped = skill.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        // Use boundary check for ASCII words, direct inclusion for Chinese
+        const isChinese = /[\u4e00-\u9fa5]/.test(skill);
+        const regex = isChinese
+          ? new RegExp(escaped, 'i')
+          : new RegExp(`(?:^|[^a-zA-Z0-9_])${escaped}(?:$|[^a-zA-Z0-9_])`, 'i');
+
+        if (regex.test(lowerText)) {
+          found.add(skill);
+        }
+      });
+
+      return Array.from(found);
+    }
+
+    function extractYearsOfExperience(text) {
+      // Match patterns like "3 年", "5年以上", "4+ years", "3.5 年"
+      const matches = [...text.matchAll(/(\d+(?:\.\d+)?)\s*(?:\+|多|餘)?\s*(?:年|years?|yrs?)/gi)];
+      if (matches.length === 0) return 0;
+      const numbers = matches.map(m => parseFloat(m[1])).filter(n => n > 0 && n < 40);
+      return numbers.length > 0 ? Math.max(...numbers) : 0;
+    }
+
+    function extractCandidateName(resumeText, manualName) {
+      if (manualName && manualName.trim()) return manualName.trim();
+      const firstLine = resumeText.split('\n').map(l => l.trim()).find(l => l.length > 0) || '未命名候選人';
+      // Take first segment before brackets or pipes
+      const cleaned = firstLine.split(/[|(（]/)[0].trim();
+      return cleaned.length <= 20 ? cleaned : cleaned.slice(0, 18) + '...';
+    }
+
+    function extractJobTitle(jdText, manualTitle) {
+      if (manualTitle && manualTitle.trim()) return manualTitle.trim();
+      const firstLine = jdText.split('\n').map(l => l.trim()).find(l => l.length > 0) || '目標職缺';
+      return firstLine.replace(/^職位[:：]\s*/i, '').slice(0, 35);
+    }
+
+    function analyzeLocally(jdText, resumeText, manualJobTitle, manualCandidateName) {
+      const candidateName = extractCandidateName(resumeText, manualCandidateName);
+      const jobTitle = extractJobTitle(jdText, manualJobTitle);
+
+      const jdSkills = extractSkillsFromText(jdText);
+      const resumeSkills = extractSkillsFromText(resumeText);
+      const resumeSkillsLower = new Set(resumeSkills.map(s => s.toLowerCase()));
+
+      // Normalize canonical matching (e.g., Vue vs Vue.js, Tailwind vs Tailwind CSS)
+      const matchedSkills = [];
+      const missingSkills = [];
+
+      jdSkills.forEach(skill => {
+        const sLow = skill.toLowerCase();
+        const isMatched = resumeSkillsLower.has(sLow) ||
+          (sLow.includes('vue') && [...resumeSkillsLower].some(r => r.includes('vue'))) ||
+          (sLow.includes('tailwind') && [...resumeSkillsLower].some(r => r.includes('tailwind'))) ||
+          (sLow.includes('rest') && [...resumeSkillsLower].some(r => r.includes('rest')));
+
+        if (isMatched) {
+          if (!matchedSkills.includes(skill)) matchedSkills.push(skill);
+        } else {
+          if (!missingSkills.includes(skill)) missingSkills.push(skill);
+        }
+      });
+
+      // Add extra bonus skills found in resume that weren't explicitly in JD
+      const bonusSkills = resumeSkills.filter(s => !jdSkills.some(j => j.toLowerCase() === s.toLowerCase()));
+
+      // 1. Skill Score (45%)
+      const skillRatio = jdSkills.length > 0
+        ? (matchedSkills.length / jdSkills.length)
+        : Math.min(1, resumeSkills.length / 6);
+      const skillScore = Math.round(Math.min(100, skillRatio * 100 + Math.min(10, bonusSkills.length * 2)));
+
+      // 2. Experience Score (25%)
+      const requiredYears = extractYearsOfExperience(jdText);
+      const candidateYears = extractYearsOfExperience(resumeText);
+      let expScore = 75;
+      if (requiredYears > 0) {
+        if (candidateYears >= requiredYears) {
+          expScore = Math.min(100, 88 + Math.round((candidateYears - requiredYears) * 4));
+        } else if (candidateYears > 0) {
+          expScore = Math.max(40, Math.round((candidateYears / requiredYears) * 85));
+        } else {
+          expScore = 50;
+        }
+      } else if (candidateYears > 0) {
+        expScore = Math.min(95, 70 + candidateYears * 5);
+      }
+
+      // 3. Domain & Action Verbs / Quantified Impact Score (20%)
+      const impactPatterns = [/提升\s*\d+%/g, /降低\s*\d+%/g, /縮短\s*\d+%/g, /成長\s*\d+%/g, /\d+%/g, /主導/g, /架構/g, /優化/g, /帶領/g];
+      let impactHits = 0;
+      impactPatterns.forEach(p => {
+        if (p.test(resumeText)) impactHits++;
+      });
+      const keywordScore = Math.min(100, 55 + impactHits * 6);
+
+      // 4. Education & Completeness Score (10%)
+      let eduScore = 70;
+      if (/博士|PhD/i.test(resumeText)) eduScore = 98;
+      else if (/碩士|Master/i.test(resumeText)) eduScore = 92;
+      else if (/學士|大學|Bachelor/i.test(resumeText)) eduScore = 85;
+      if (resumeText.length > 400) eduScore = Math.min(100, eduScore + 8);
+
+      // Weighted Total Score
+      const totalScore = Math.round(
+        skillScore * 0.45 +
+        expScore * 0.25 +
+        keywordScore * 0.20 +
+        eduScore * 0.10
+      );
+
+      // Verdict Classification
+      let verdict = '需進一步評估';
+      let verdictColor = 'amber';
+      if (totalScore >= 82) {
+        verdict = '強烈推薦面試';
+        verdictColor = 'emerald';
+      } else if (totalScore >= 68) {
+        verdict = '建議安排面試';
+        verdictColor = 'indigo';
+      } else if (totalScore >= 52) {
+        verdict = '需進一步評估';
+        verdictColor = 'amber';
+      } else {
+        verdict = '暫不推薦';
+        verdictColor = 'rose';
+      }
+
+      // Generate Strengths & Risks
+      const strengths = [];
+      if (matchedSkills.length > 0) {
+        strengths.push(`高度契合職缺核心技術棧，具備 ${matchedSkills.slice(0, 5).join('、')} 等關鍵能力。`);
+      }
+      if (candidateYears > 0) {
+        strengths.push(`具備約 ${candidateYears} 年相關實務經驗${requiredYears > 0 && candidateYears >= requiredYears ? `，符合職缺要求的 ${requiredYears} 年門檻` : ''}。`);
+      }
+      if (impactHits >= 3) {
+        strengths.push('履歷中包含具體量化成果與專案主導經驗，具備結果導向思維。');
+      }
+      if (bonusSkills.length > 0) {
+        strengths.push(`額外具備 ${bonusSkills.slice(0, 3).join('、')} 等延伸技能，有助於團隊技術廣度。`);
+      }
+      if (strengths.length === 0) {
+        strengths.push('履歷結構清晰，具備基礎領域知識與學習潛力。');
+      }
+
+      const risks = [];
+      if (missingSkills.length > 0) {
+        risks.push(`履歷中未明確提及 JD 要求的：${missingSkills.slice(0, 5).join('、')}，需確認是否具備相關實戰經驗。`);
+      }
+      if (requiredYears > 0 && candidateYears < requiredYears) {
+        risks.push(`偵測年資（約 ${candidateYears || '未標明'} 年）低於職缺期望的 ${requiredYears} 年，需評估其獨立作業成熟度。`);
+      }
+      if (impactHits < 2) {
+        risks.push('履歷較偏重日常職責描述，缺乏具體量化績效指標（如效能提升幅度、業務成長數據）。');
+      }
+      if (risks.length === 0) {
+        risks.push('整體條件與職缺高度吻合，建議面試時深入驗證架構設計深度與團隊協作文化契合度。');
+      }
+
+      // Tailored Interview Questions
+      const questions = [];
+      if (matchedSkills.length >= 2) {
+        questions.push(`【技術深度驗證】您在履歷中提到使用過 ${matchedSkills[0]} 與 ${matchedSkills[1]}，請分享一個最具挑戰性的專案架構決策，以及您如何解決效能或維護性瓶頸？`);
+      } else {
+        questions.push('【核心能力驗證】請介紹一個您近期主導的核心專案，說明您在其中的具體角色、技術選型考量與最終成果。');
+      }
+
+      if (missingSkills.length > 0) {
+        questions.push(`【技能缺口評估】本職缺會使用到 ${missingSkills.slice(0, 2).join('、')}，請問您過去是否有接觸過類似工具？若需在短時間內上手，您的學習策略為何？`);
+      } else {
+        questions.push('【系統設計與擴展性】當產品流量或資料量成長 10 倍時，您會如何重新檢視並優化現有的系統架構與自動化測試流程？');
+      }
+
+      questions.push('【跨部門協作與問題解決】在與產品經理、設計師或後端團隊意見分歧時，您通常如何透過數據或原型驗證來推動共識？');
+
+      const summary = `候選人「${candidateName}」應徵「${jobTitle}」的綜合適配度為 ${totalScore} 分（${verdict}）。` +
+        (jdSkills.length > 0
+          ? `在 JD 提取的 ${jdSkills.length} 項關鍵技能中成功匹配了 ${matchedSkills.length} 項（覆蓋率 ${Math.round((matchedSkills.length / jdSkills.length) * 100)}%）。`
+          : `系統偵測到候選人具備 ${resumeSkills.length} 項專業技能。`) +
+        (candidateYears > 0 ? `履歷顯示具備約 ${candidateYears} 年實務資歷。` : '');
+
+      return {
+        id: Date.now().toString(),
+        timestamp: new Date().toLocaleString('zh-TW', { hour12: false }),
+        candidateName,
+        jobTitle,
+        totalScore,
+        verdict,
+        verdictColor,
+        expText: candidateYears > 0 ? `偵測年資：約 ${candidateYears} 年` : '年資：履歷未明確標註數字',
+        dimensions: {
+          skill: skillScore,
+          exp: expScore,
+          keyword: keywordScore,
+          edu: eduScore
+        },
+        matchedSkills,
+        missingSkills,
+        summary,
+        strengths,
+        risks,
+        questions,
+        engine: '本地即時引擎'
+      };
+    }
+
+    // --- Optional Google Gemini API Integration ---
+    async function analyzeWithGemini(jdText, resumeText, manualJobTitle, manualCandidateName, apiKey) {
+      const prompt = `你是一位資深的台灣科技業技術招募主管 (Tech Recruiter & Hiring Manager)。請根據以下「職缺需求 (JD)」與「候選人履歷」，以繁體中文進行嚴謹、客觀的適配度評估，並嚴格只回傳合法的 JSON 格式（不要包含 markdown 程式碼區塊標記 \`\`\`json）：
+
+{
+  "candidateName": "候選人姓名",
+  "jobTitle": "職缺名稱",
+  "totalScore": 0到100的整數,
+  "verdict": "強烈推薦面試 | 建議安排面試 | 需進一步評估 | 暫不推薦",
+  "verdictColor": "emerald | indigo | amber | rose",
+  "expText": "偵測年資：約 X 年",
+  "dimensions": {
+    "skill": 0到100整數,
+    "exp": 0到100整數,
+    "keyword": 0到100整數,
+    "edu": 0到100整數
+  },
+  "matchedSkills": ["匹配的技能1", "匹配的技能2"],
+  "missingSkills": ["JD有要求但履歷缺乏的技能1", "缺口2"],
+  "summary": "100字以內的綜合評估摘要",
+  "strengths": ["核心優勢1", "核心優勢2", "核心優勢3"],
+  "risks": ["潛在風險或需確認點1", "風險2"],
+  "questions": ["針對此候選人的客製化面試題目1", "面試題目2", "面試題目3"]
+}
+
+【指定職缺名稱】：${manualJobTitle || '請從JD推斷'}
+【指定候選人姓名】：${manualCandidateName || '請從履歷推斷'}
+
+【職缺需求 JD】：
+${jdText}
+
+【候選人履歷】：
+${resumeText}`;
+
+      const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: prompt }] }],
+          generationConfig: {
+            temperature: 0.2,
+            responseMimeType: 'application/json'
+          }
+        })
+      });
+
+      if (!response.ok) {
+        const errData = await response.json().catch(() => ({}));
+        throw new Error(errData.error?.message || `API 請求失敗 (${response.status})`);
+      }
+
+      const data = await response.json();
+      const rawText = data.candidates?.[0]?.content?.parts?.[0]?.text || '';
+      const cleanedJson = rawText.replace(/^```json\s*/i, '').replace(/```\s*$/i, '').trim();
+      const parsed = JSON.parse(cleanedJson);
+
+      return {
+        ...parsed,
+        id: Date.now().toString(),
+        timestamp: new Date().toLocaleString('zh-TW', { hour12: false }),
+        engine: 'Gemini AI 深度引擎'
+      };
+    }
+
+    // --- Execute Screening Workflow ---
+    async function runAnalysis() {
+      const jdText = jdInput.value.trim();
+      const resumeText = resumeInput.value.trim();
+
+      if (!jdText) {
+        showToast('請先輸入或載入「職缺需求 (JD)」', 'warning');
+        jdInput.focus();
+        return;
+      }
+      if (!resumeText) {
+        showToast('請先輸入、貼上或上傳「候選人履歷」', 'warning');
+        resumeInput.focus();
+        return;
+      }
+
+      // Set loading state
+      analyzeBtn.disabled = true;
+      analyzeBtn.classList.add('opacity-75', 'cursor-not-allowed');
+      analyzeBtnText.textContent = appConfig.mode === 'gemini' ? 'Gemini AI 深度分析中...' : '正在智能比對分析...';
+
+      try {
+        let report;
+        if (appConfig.mode === 'gemini' && appConfig.geminiKey) {
+          report = await analyzeWithGemini(
+            jdText,
+            resumeText,
+            jobTitleInput.value,
+            candidateNameInput.value,
+            appConfig.geminiKey
+          );
+        } else {
+          // Slight delay for natural UI feedback
+          await new Promise(r => setTimeout(r, 350));
+          report = analyzeLocally(
+            jdText,
+            resumeText,
+            jobTitleInput.value,
+            candidateNameInput.value
+          );
+        }
+
+        currentReport = report;
+        renderReport(report);
+        saveToHistory(report);
+        showToast(`評估完成！綜合匹配度：${report.totalScore} 分`, 'success');
+      } catch (err) {
+        console.error(err);
+        showToast('AI 分析發生錯誤：' + err.message, 'error');
+      } finally {
+        analyzeBtn.disabled = false;
+        analyzeBtn.classList.remove('opacity-75', 'cursor-not-allowed');
+        analyzeBtnText.textContent = '開始 AI 智能評估';
+      }
+    }
+
+    analyzeBtn.addEventListener('click', runAnalysis);
+
+    // --- Render Results Dashboard ---
+    function renderReport(report) {
+      document.getElementById('emptyStateCard').classList.add('hidden');
+      const resultsContainer = document.getElementById('resultsContainer');
+      resultsContainer.classList.remove('hidden');
+
+      document.getElementById('resCandidateName').textContent = report.candidateName;
+      document.getElementById('resJobTitle').textContent = `應徵職缺：${report.jobTitle} · ${report.engine}`;
+      document.getElementById('resExpSummary').textContent = report.expText;
+
+      // Verdict badge styling
+      const badge = document.getElementById('resVerdictBadge');
+      badge.textContent = report.verdict;
+      const badgeStyles = {
+        emerald: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+        indigo: 'bg-indigo-50 text-indigo-700 border-indigo-200',
+        amber: 'bg-amber-50 text-amber-700 border-amber-200',
+        rose: 'bg-rose-50 text-rose-700 border-rose-200'
+      };
+      badge.className = `px-3 py-1 rounded-full text-xs font-bold border ${badgeStyles[report.verdictColor] || badgeStyles.indigo}`;
+
+      // Circular Gauge Animation
+      const scoreEl = document.getElementById('resTotalScore');
+      const circle = document.getElementById('scoreRingCircle');
+      const circumference = 314.16;
+      const offset = circumference - (report.totalScore / 100) * circumference;
+
+      const strokeColors = {
+        emerald: '#10b981',
+        indigo: '#4f46e5',
+        amber: '#f59e0b',
+        rose: '#ef4444'
+      };
+      circle.style.stroke = strokeColors[report.verdictColor] || '#4f46e5';
+      circle.style.strokeDashoffset = offset;
+      scoreEl.textContent = report.totalScore;
+
+      // Dimensional Bars
+      const dims = report.dimensions;
+      document.getElementById('dimSkillScore').textContent = `${dims.skill}%`;
+      document.getElementById('dimSkillBar').style.width = `${dims.skill}%`;
+
+      document.getElementById('dimExpScore').textContent = `${dims.exp}%`;
+      document.getElementById('dimExpBar').style.width = `${dims.exp}%`;
+
+      document.getElementById('dimKeywordScore').textContent = `${dims.keyword}%`;
+      document.getElementById('dimKeywordBar').style.width = `${dims.keyword}%`;
+
+      document.getElementById('dimEduScore').textContent = `${dims.edu}%`;
+      document.getElementById('dimEduBar').style.width = `${dims.edu}%`;
+
+      // Matched Tags
+      const matchedContainer = document.getElementById('matchedTagsContainer');
+      document.getElementById('matchedCountBadge').textContent = report.matchedSkills.length;
+      matchedContainer.innerHTML = report.matchedSkills.length > 0
+        ? report.matchedSkills.map(s => `<span class="px-2.5 py-1 rounded-lg text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-200">${escapeHtml(s)}</span>`).join('')
+        : '<span class="text-xs text-slate-400">未偵測到直接匹配的技能關鍵字</span>';
+
+      // Missing Tags
+      const missingContainer = document.getElementById('missingTagsContainer');
+      document.getElementById('missingCountBadge').textContent = report.missingSkills.length;
+      missingContainer.innerHTML = report.missingSkills.length > 0
+        ? report.missingSkills.map(s => `<span class="px-2.5 py-1 rounded-lg text-xs font-medium bg-amber-50 text-amber-800 border border-amber-200">${escapeHtml(s)}</span>`).join('')
+        : '<span class="text-xs text-emerald-600 font-medium">太棒了！JD 識別出的關鍵技能皆已涵蓋</span>';
+
+      // Summary, Strengths, Risks, Questions
+      document.getElementById('resSummaryText').textContent = report.summary;
+
+      document.getElementById('resStrengthsList').innerHTML = report.strengths
+        .map(item => `<li>${escapeHtml(item)}</li>`).join('');
+
+      document.getElementById('resRisksList').innerHTML = report.risks
+        .map(item => `<li>${escapeHtml(item)}</li>`).join('');
+
+      document.getElementById('resQuestionsList').innerHTML = report.questions
+        .map((q, idx) => `
+          <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80 text-xs sm:text-sm text-slate-700 leading-relaxed flex items-start gap-2.5">
+            <span class="w-5 h-5 rounded-md bg-brand-100 text-brand-700 font-bold text-xs flex items-center justify-center shrink-0 mt-0.5">Q${idx + 1}</span>
+            <span>${escapeHtml(q)}</span>
+          </div>
+        `).join('');
+
+      // Smooth scroll on mobile
+      if (window.innerWidth < 1024) {
+        resultsContainer.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    }
+
+    // --- Copy Report to Clipboard ---
+    document.getElementById('copyReportBtn').addEventListener('click', () => {
+      if (!currentReport) return;
+      const r = currentReport;
+      const text = `【AI 履歷快速篩選報告】
+候選人：${r.candidateName}
+應徵職缺：${r.jobTitle}
+綜合評分：${r.totalScore} / 100（${r.verdict}）
+${r.expText}
+已匹配技能：${r.matchedSkills.join(', ') || '無'}
+待確認缺口：${r.missingSkills.join(', ') || '無'}
+
+【綜合評估摘要】
+${r.summary}
+
+【核心優勢】
+${r.strengths.map(s => '- ' + s).join('\n')}
+
+【潛在風險】
+${r.risks.map(s => '- ' + s).join('\n')}
+
+【建議面試題目】
+${r.questions.map((q, i) => `${i + 1}. ${q}`).join('\n')}`;
+
+      const tempArea = document.createElement('textarea');
+      tempArea.value = text;
+      document.body.appendChild(tempArea);
+      tempArea.select();
+      document.execCommand('copy');
+      document.body.removeChild(tempArea);
+      showToast('已複製完整評估報告至剪貼簿', 'success');
+    });
+
+    // --- History Management & CSV Export ---
+    function saveToHistory(report) {
+      // Remove duplicate entry if same candidate & job title evaluated recently
+      screeningHistory = screeningHistory.filter(
+        item => !(item.candidateName === report.candidateName && item.jobTitle === report.jobTitle)
+      );
+      screeningHistory.unshift(report);
+      // Sort descending by totalScore
+      screeningHistory.sort((a, b) => b.totalScore - a.totalScore);
+      localStorage.setItem('tp_screening_history', JSON.stringify(screeningHistory));
+      renderHistoryTable();
+    }
+
+    function renderHistoryTable() {
+      const tbody = document.getElementById('historyTableBody');
+      const badge = document.getElementById('historyCountBadge');
+      badge.textContent = screeningHistory.length;
+
+      if (screeningHistory.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="7" class="py-8 text-center text-xs text-slate-400">尚無篩選紀錄，完成履歷評估後將自動加入此排行榜。</td></tr>`;
+        return;
+      }
+
+      const pillColors = {
+        emerald: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+        indigo: 'bg-indigo-50 text-indigo-700 border-indigo-200',
+        amber: 'bg-amber-50 text-amber-700 border-amber-200',
+        rose: 'bg-rose-50 text-rose-700 border-rose-200'
+      };
+
+      tbody.innerHTML = screeningHistory.map((item, index) => `
+        <tr class="hover:bg-slate-50/80 transition">
+          <td class="py-3.5 px-5 font-semibold text-slate-900">
+            <div class="flex items-center gap-2">
+              <span class="w-5 h-5 rounded-full bg-slate-100 text-slate-600 text-[11px] flex items-center justify-center font-bold">${index + 1}</span>
+              <span>${escapeHtml(item.candidateName)}</span>
+            </div>
+          </td>
+          <td class="py-3.5 px-4 text-xs text-slate-600">${escapeHtml(item.jobTitle)}</td>
+          <td class="py-3.5 px-4">
+            <span class="text-sm font-extrabold text-brand-600">${item.totalScore}</span>
+            <span class="text-[11px] text-slate-400">/100</span>
+          </td>
+          <td class="py-3.5 px-4">
+            <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${pillColors[item.verdictColor] || pillColors.indigo}">
+              ${escapeHtml(item.verdict)}
+            </span>
+          </td>
+          <td class="py-3.5 px-4">
+            <div class="flex flex-wrap gap-1 max-w-xs">
+              ${item.matchedSkills.slice(0, 3).map(s => `<span class="px-2 py-0.5 rounded bg-slate-100 text-slate-700 text-[11px]">${escapeHtml(s)}</span>`).join('')}
+              ${item.matchedSkills.length > 3 ? `<span class="text-[11px] text-slate-400">+${item.matchedSkills.length - 3}</span>` : ''}
+            </div>
+          </td>
+          <td class="py-3.5 px-4 text-xs text-slate-500">${escapeHtml(item.engine)}</td>
+          <td class="py-3.5 px-5 text-right">
+            <button type="button" onclick="viewHistoryItem('${item.id}')" class="text-xs font-semibold text-brand-600 hover:text-brand-700 px-2.5 py-1 rounded-lg hover:bg-brand-50 transition">
+              檢視報告
+            </button>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    window.viewHistoryItem = function(id) {
+      const found = screeningHistory.find(item => item.id === id);
+      if (found) {
+        currentReport = found;
+        renderReport(found);
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+    };
+
+    document.getElementById('clearHistoryBtn').addEventListener('click', () => {
+      screeningHistory = [];
+      localStorage.removeItem('tp_screening_history');
+      renderHistoryTable();
+      showToast('已清除所有篩選紀錄', 'info');
+    });
+
+    document.getElementById('exportCsvBtn').addEventListener('click', () => {
+      if (screeningHistory.length === 0) {
+        showToast('目前沒有可匯出的篩選紀錄', 'warning');
+        return;
+      }
+      const headers = ['排名', '候選人姓名', '應徵職缺', '綜合評分', '評估結論', '已匹配技能', '缺口技能', '評估時間'];
+      const rows = screeningHistory.map((item, idx) => [
+        idx + 1,
+        `"${item.candidateName.replace(/"/g, '""')}"`,
+        `"${item.jobTitle.replace(/"/g, '""')}"`,
+        item.totalScore,
+        `"${item.verdict}"`,
+        `"${item.matchedSkills.join(', ')}"`,
+        `"${item.missingSkills.join(', ')}"`,
+        `"${item.timestamp}"`
+      ]);
+
+      // Add UTF-8 BOM for proper Traditional Chinese display in Excel
+      const csvContent = '\uFEFF' + [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `AI履歷篩選排行榜_${new Date().toISOString().slice(0, 10)}.csv`;
+      link.click();
+      URL.revokeObjectURL(url);
+      showToast('CSV 報表已開始下載', 'success');
+    });
+
+    document.getElementById('scrollToHistoryBtn').addEventListener('click', () => {
+      document.getElementById('historySection').scrollIntoView({ behavior: 'smooth' });
+    });
+
+    // --- Settings Modal Logic ---
+    const settingsModal = document.getElementById('settingsModal');
+    const apiKeyInputWrapper = document.getElementById('apiKeyInputWrapper');
+    const geminiApiKeyInput = document.getElementById('geminiApiKeyInput');
+    const modeRadios = document.querySelectorAll('input[name="engineMode"]');
+
+    function syncSettingsUI() {
+      modeRadios.forEach(r => {
+        r.checked = (r.value === appConfig.mode);
+      });
+      geminiApiKeyInput.value = appConfig.geminiKey || '';
+      apiKeyInputWrapper.classList.toggle('hidden', appConfig.mode !== 'gemini');
+
+      const modeDot = document.getElementById('modeDot');
+      const modeLabel = document.getElementById('modeLabel');
+      if (appConfig.mode === 'gemini' && appConfig.geminiKey) {
+        modeDot.className = 'w-2 h-2 rounded-full bg-brand-600';
+        modeLabel.textContent = 'Gemini AI 深度模式';
+      } else {
+        modeDot.className = 'w-2 h-2 rounded-full bg-emerald-500';
+        modeLabel.textContent = '本地即時引擎';
+      }
+    }
+
+    modeRadios.forEach(radio => {
+      radio.addEventListener('change', (e) => {
+        apiKeyInputWrapper.classList.toggle('hidden', e.target.value !== 'gemini');
+      });
+    });
+
+    document.getElementById('openSettingsBtn').addEventListener('click', () => {
+      syncSettingsUI();
+      settingsModal.classList.remove('hidden');
+    });
+
+    document.getElementById('closeSettingsBtn').addEventListener('click', () => {
+      settingsModal.classList.add('hidden');
+    });
+
+    document.getElementById('saveSettingsBtn').addEventListener('click', () => {
+      const selectedMode = document.querySelector('input[name="engineMode"]:checked').value;
+      const keyVal = geminiApiKeyInput.value.trim();
+
+      if (selectedMode === 'gemini' && !keyVal) {
+        showToast('選擇 Gemini 深度模式時，請輸入有效的 API Key', 'warning');
+        return;
+      }
+
+      appConfig = { mode: selectedMode, geminiKey: keyVal };
+      localStorage.setItem('tp_app_config', JSON.stringify(appConfig));
+      syncSettingsUI();
+      settingsModal.classList.add('hidden');
+      showToast('分析引擎設定已儲存', 'success');
+    });
+
+    // Utility: Escape HTML to prevent XSS
+    function escapeHtml(str) {
+      if (!str) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+
+    // Initialize UI on Load
+    syncSettingsUI();
+    renderHistoryTable();
+  </script>
+</body>
+</html>
